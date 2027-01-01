@@ -59,7 +59,7 @@
     },
     "ui/editor/CaptionsSheet.kt": {
       "swift": ["Editor/CaptionsSheet.swift"],
-      "hash": "29fd7245ca50"
+      "hash": "c5002e11f30f"
     },
     "ui/editor/ChromeIcons.kt": {
       "swift": ["Core/Icon.swift"],
@@ -706,6 +706,7 @@
     }
   },
   "strings": {
+    "the iPhone caption sheet still offers Standard and Higher precision only": ["caption_model_download_hint", "caption_model_downloaded", "caption_model_needs_memory"],
     "VoiceOver says this in its own words, or the list fades instead of showing an arrow": ["a11y_select_layer", "export_more_below"],
     "only shown when a finished export waits for a separate save; the iPhone saves to Photos by itself": ["export_saving"],
     "Android notice for low-memory phones, not on iPhone": ["low_memory_body", "low_memory_title"],

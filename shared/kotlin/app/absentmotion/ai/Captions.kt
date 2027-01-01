@@ -616,7 +616,6 @@ internal object CaptionModel {
     internal const val MYANMAR_BYTES = 77_691_730L
     internal const val MYANMAR_SHA256 = "d56f024dec3567dafe0d9bcbde60092665e50b28b3486585d2c3a480aff4b4bb"
     internal const val MYANMAR_URL = "https://github.com/kaleedbg-cloud/AbsentMotion/releases/download/whisper-my-v1/ggml-tiny-my.bin"
-    // PsarAI-Whisper-Turbo-Asia v2 (whisper-large-v3-turbo fine-tune, cc-by-nc-4.0): best open ggml model for Burmese speech.
     internal const val ASIA_NAME = "ggml-psarai-whisper-turbo-asia-q8_0.bin"
     internal const val ASIA_BYTES = 876_482_578L
     internal const val ASIA_SHA256 = "a321324d7465cfd32b5956f091715c67f0887b826df5a6d270b433965e21745b"
