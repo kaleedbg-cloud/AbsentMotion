@@ -2653,6 +2653,10 @@
     <string name="caption_model_standard">Standard · 264 MB</string>
     <string name="caption_model_precision">ပိုမြင့်သောတိကျမှု · 874 MB</string>
     <string name="caption_model_myanmar">မြန်မာ · 75 MB</string>
+    <string name="caption_model_asia">အာရှ · 876 MB</string>
+    <string name="caption_model_downloaded">သွင်းပြီး</string>
+    <string name="caption_model_download_hint">ပထမအကြိမ်သုံးချိန် ဒေါင်းလုဒ်လုပ်မည်</string>
+    <string name="caption_model_needs_memory">RAM မလုံလောက်</string>
     <string name="model_err_no_triangles">မော်ဒယ်တွင် တြိဂံ မရှိပါ</string>
     <string name="model_err_too_complex">မော်ဒယ်သည် ရှုပ်ထွေးလွန်းသည်</string>
     <string name="model_err_missing_vertex">မျက်နှာတစ်ခုသည် မရှိသော vertex ကို သုံးထားသည်</string>

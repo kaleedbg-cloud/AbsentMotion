@@ -171,9 +171,9 @@ class CaptionsTest {
         val res = java.io.File("../shared/res")
         val labels = res.listFiles()!!.filter { it.name.startsWith("values") }.flatMap { dir ->
             val xml = dir.resolve("strings.xml").takeIf { it.isFile }?.readText().orEmpty()
-            listOf("caption_model_standard", "caption_model_precision").mapNotNull { key -> Regex("name=\"$key\">([^<]*)<").find(xml)?.groupValues?.get(1) }
+            listOf("caption_model_standard", "caption_model_precision", "caption_model_asia").mapNotNull { key -> Regex("name=\"$key\">([^<]*)<").find(xml)?.groupValues?.get(1) }
         }
-        assertTrue("${labels.size}", labels.size >= 52 && labels.size % 2 == 0)
+        assertTrue("${labels.size}", labels.size >= 78 && labels.size % 3 == 0)
         for (label in labels) {
             val name = app.absentmotion.ui.editor.modelName(label)
             assertTrue(label, name.isNotEmpty() && name.none { it.isDigit() } && name.length < label.length)
@@ -217,6 +217,27 @@ class CaptionsTest {
         assertEquals("ggml-large-v3-turbo-q8_0.bin", CaptionModel.name(true))
         assertTrue(CaptionModel.bytes(true) > CaptionModel.bytes(false))
         assertEquals(listOf(1, 2), listOf(CaptionModel.heads(false), CaptionModel.heads(true)))
+    }
+
+    @Test fun everySpeechModelKindHasItsOwnFileLinkAndStyleId() {
+        val kinds = CaptionModelKind.entries
+        assertEquals(4, kinds.size)
+        assertEquals(kinds.size, kinds.map { it.id }.toSet().size)
+        assertEquals(kinds.size, kinds.map { it.fileName }.toSet().size)
+        assertEquals(kinds.size, kinds.map { it.url }.toSet().size)
+        assertEquals(kinds.size, kinds.map { it.label }.toSet().size)
+        for (kind in kinds) {
+            assertTrue(kind.fileName, kind.bytes > 0 && kind.sha256.length == 64 && kind.url.startsWith("https://"))
+            assertEquals(kind, CaptionModelKind.byId(kind.id))
+            assertEquals(kind.fileName, CaptionModel.name(kind))
+            assertEquals(kind.bytes, CaptionModel.bytes(kind))
+            assertEquals(kind, CaptionStyle(model = kind.id).kind)
+        }
+        assertEquals("ggml-psarai-whisper-turbo-asia-q8_0.bin", CaptionModel.name(CaptionModelKind.Asia))
+        assertEquals(2, CaptionModel.heads(CaptionModelKind.Asia))
+        assertEquals(CaptionModelKind.Standard, CaptionStyle().kind)
+        assertEquals(CaptionModelKind.Myanmar, CaptionStyle(model = "myanmar").kind)
+        assertEquals(CaptionModelKind.Standard, CaptionStyle(model = "nonsense").kind)
     }
 
     @Test fun theCaptionModelIsKeptOnlyWhenItsSha256Matches() {

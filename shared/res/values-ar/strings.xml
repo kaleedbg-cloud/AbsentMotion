@@ -2817,6 +2817,10 @@
     <string name="caption_model_standard">قياسي · 264 MB</string>
     <string name="caption_model_precision">دقة أعلى · 874 MB</string>
     <string name="caption_model_myanmar">မြန်မာ · 75 MB</string>
+    <string name="caption_model_asia">Asia · 876 MB</string>
+    <string name="caption_model_downloaded">Downloaded</string>
+    <string name="caption_model_download_hint">Downloads on first use</string>
+    <string name="caption_model_needs_memory">Needs more memory</string>
     <string name="model_err_no_triangles">لا يحتوي النموذج على مثلثات</string>
     <string name="model_err_too_complex">النموذج معقد جداً</string>
     <string name="model_err_missing_vertex">أحد الأوجه يستخدم رأساً غير موجود</string>

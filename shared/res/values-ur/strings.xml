@@ -2685,6 +2685,10 @@
     <string name="caption_model_standard">اسٹینڈرڈ · 264 MB</string>
     <string name="caption_model_precision">زیادہ درستگی · 874 MB</string>
     <string name="caption_model_myanmar">မြန်မာ · 75 MB</string>
+    <string name="caption_model_asia">Asia · 876 MB</string>
+    <string name="caption_model_downloaded">Downloaded</string>
+    <string name="caption_model_download_hint">Downloads on first use</string>
+    <string name="caption_model_needs_memory">Needs more memory</string>
     <string name="model_err_no_triangles">ماڈل میں کوئی مثلث نہیں ہے</string>
     <string name="model_err_too_complex">ماڈل بہت پیچیدہ ہے</string>
     <string name="model_err_missing_vertex">ایک فیس ایسا ورٹیکس استعمال کر رہی ہے جو موجود نہیں ہے</string>

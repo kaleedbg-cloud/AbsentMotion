@@ -2751,6 +2751,10 @@
     <string name="caption_model_standard">Стандартна · 264 МБ</string>
     <string name="caption_model_precision">Вища точність · 874 МБ</string>
     <string name="caption_model_myanmar">မြန်မာ · 75 MB</string>
+    <string name="caption_model_asia">Asia · 876 MB</string>
+    <string name="caption_model_downloaded">Downloaded</string>
+    <string name="caption_model_download_hint">Downloads on first use</string>
+    <string name="caption_model_needs_memory">Needs more memory</string>
     <string name="model_err_no_triangles">У моделі немає трикутників</string>
     <string name="model_err_too_complex">Модель надто складна</string>
     <string name="model_err_missing_vertex">Грань використовує вершину, якої не існує</string>

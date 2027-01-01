@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import app.absentmotion.R
 import app.absentmotion.ai.CAPTION_LANGUAGES
 import app.absentmotion.ai.CaptionModel
+import app.absentmotion.ai.CaptionModelKind
 import app.absentmotion.ai.CaptionPosition
 import app.absentmotion.ai.CaptionStyle
 import app.absentmotion.ai.addCaptions
@@ -348,7 +349,7 @@ class CaptionsHost(private val state: EditorState, private val clipId: Long?, pr
     var style by mutableStateOf(
         run {
             val have = listOf(false, true).filter { CaptionModel.installed(context, it) }
-            lastStyle.let { if (have.size == 1) it.copy(highPrecision = have[0]) else it }.let { if (preciseFits) it else it.copy(highPrecision = false) }
+            lastStyle.let { if (have.size == 1) it.copy(model = if (have[0]) CaptionModelKind.Precise.id else CaptionModelKind.Standard.id) else it }.let { if (preciseFits) it else it.copy(model = CaptionModelKind.Standard.id) }
         },
     )
         private set
@@ -404,7 +405,7 @@ class CaptionsHost(private val state: EditorState, private val clipId: Long?, pr
     private fun update(next: CaptionStyle) { style = next; lastStyle = next }
 
     fun setLanguage(code: String) { update(style.copy(language = code, english = code == "en")); choosingLanguage = false }
-    fun setPrecision(on: Boolean) = update(style.copy(highPrecision = on))
+    fun setPrecision(on: Boolean) = update(style.copy(model = if (on) CaptionModelKind.Precise.id else CaptionModelKind.Standard.id))
     fun setMaxWords(value: Int) = update(style.copy(maxWords = value))
     fun setFont(name: String) { fonts.remember(name); update(style.copy(font = name)); browsing = false }
     fun setSize(value: Int) = update(style.copy(sizePercent = value))
