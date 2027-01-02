@@ -77,6 +77,7 @@ import app.absentmotion.ai.recogniseCaptions
 import app.absentmotion.ai.srtChunks
 import app.absentmotion.ai.srtText
 import app.absentmotion.platform.readAtMost
+import app.absentmotion.platform.naraAvailable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.Dispatchers
@@ -171,7 +172,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
     val locked = clipId != null
     var chosen by remember { mutableStateOf(listOfNotNull(clipId)) }
     var style by remember {
-        val have = CaptionModelKind.entries.filter { CaptionModel.installed(context, it) }
+        val have = CaptionModelKind.entries.filter { CaptionModel.installed(context, it) && (it != CaptionModelKind.Nara || naraAvailable()) }
         mutableStateOf(lastStyle.let { if (have.size == 1) it.copy(model = have[0].id) else it }.let { if (CaptionModel.fits(context, it.kind)) it else it.copy(model = CaptionModelKind.Standard.id) })
     }
     var phase by remember { mutableStateOf(Phase.Choose) }
@@ -368,7 +369,7 @@ private fun SetupScreen(
                         Text(stringResource(R.string.caption_model), color = Am.OnDark, fontSize = 14.sp)
                         Spacer(Modifier.height(8.dp))
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CaptionModelKind.entries.forEach { kind ->
+                            CaptionModelKind.entries.filter { it != CaptionModelKind.Nara || naraAvailable() }.forEach { kind ->
                                 val fits = CaptionModel.fits(context, kind)
                                 ModelChoice(
                                     label = stringResource(kind.label),

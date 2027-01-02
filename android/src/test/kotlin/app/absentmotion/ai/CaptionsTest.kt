@@ -171,9 +171,9 @@ class CaptionsTest {
         val res = java.io.File("../shared/res")
         val labels = res.listFiles()!!.filter { it.name.startsWith("values") }.flatMap { dir ->
             val xml = dir.resolve("strings.xml").takeIf { it.isFile }?.readText().orEmpty()
-            listOf("caption_model_standard", "caption_model_precision", "caption_model_asia").mapNotNull { key -> Regex("name=\"$key\">([^<]*)<").find(xml)?.groupValues?.get(1) }
+            listOf("caption_model_standard", "caption_model_precision").mapNotNull { key -> Regex("name=\"$key\">([^<]*)<").find(xml)?.groupValues?.get(1) }
         }
-        assertTrue("${labels.size}", labels.size >= 78 && labels.size % 3 == 0)
+        assertTrue("${labels.size}", labels.size >= 52 && labels.size % 2 == 0)
         for (label in labels) {
             val name = app.absentmotion.ui.editor.modelName(label)
             assertTrue(label, name.isNotEmpty() && name.none { it.isDigit() } && name.length < label.length)
@@ -221,7 +221,7 @@ class CaptionsTest {
 
     @Test fun everySpeechModelKindHasItsOwnFileLinkAndStyleId() {
         val kinds = CaptionModelKind.entries
-        assertEquals(4, kinds.size)
+        assertEquals(3, kinds.size)
         assertEquals(kinds.size, kinds.map { it.id }.toSet().size)
         assertEquals(kinds.size, kinds.map { it.fileName }.toSet().size)
         assertEquals(kinds.size, kinds.map { it.url }.toSet().size)
@@ -233,11 +233,24 @@ class CaptionsTest {
             assertEquals(kind.bytes, CaptionModel.bytes(kind))
             assertEquals(kind, CaptionStyle(model = kind.id).kind)
         }
-        assertEquals("ggml-psarai-whisper-turbo-asia-q8_0.bin", CaptionModel.name(CaptionModelKind.Asia))
-        assertEquals(2, CaptionModel.heads(CaptionModelKind.Asia))
         assertEquals(CaptionModelKind.Standard, CaptionStyle().kind)
-        assertEquals(CaptionModelKind.Myanmar, CaptionStyle(model = "myanmar").kind)
+        assertEquals(CaptionModelKind.Nara, CaptionStyle(model = "nara").kind)
         assertEquals(CaptionModelKind.Standard, CaptionStyle(model = "nonsense").kind)
+    }
+
+    @Test fun theNaraModelDownloadsItsThreeFiles() {
+        val files = CaptionModel.NARA_FILES
+        assertEquals(listOf(NaraSar.NAME, NaraSar.LM_NAME, NaraSar.CONFIG_NAME), files.map { it.name })
+        assertEquals(NaraSar.TOTAL, files.sumOf { it.bytes })
+        assertEquals(CaptionModelKind.Nara.bytes, NaraSar.TOTAL)
+        assertEquals(CaptionModelKind.Nara.url, files.first().url)
+        for (file in files) {
+            assertTrue(file.url, file.url.startsWith(NaraSar.BASE + "/"))
+            assertTrue(file.name, file.bytes > 0 && file.sha256.length == 64)
+        }
+        assertTrue(files.any { it.url.endsWith("/onnx/" + NaraSar.NAME) })
+        assertTrue(files.any { it.url.endsWith("/" + NaraSar.LM_NAME) })
+        assertTrue(files.any { it.url.endsWith("/" + NaraSar.CONFIG_NAME) })
     }
 
     @Test fun theCaptionModelIsKeptOnlyWhenItsSha256Matches() {

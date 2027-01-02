@@ -30,6 +30,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.absentmotion.platform.drain
@@ -58,7 +59,6 @@ data class CaptionStyle(
 ) {
     internal val kind: CaptionModelKind get() = CaptionModelKind.byId(model)
     val highPrecision: Boolean get() = kind == CaptionModelKind.Precise
-    val myanmar: Boolean get() = kind == CaptionModelKind.Myanmar
     val effectiveLanguage: String get() = if (language != "auto") language else if (english) "en" else "auto"
 }
 
@@ -293,7 +293,17 @@ internal suspend fun recogniseCaptions(
             fun step(local: Float, label: Int) = progress((k + local) / windows.size, AppText.get(label))
             val from = maxOf(startMs, keepFrom - CAPTION_OVERLAP_MS)
             val pcm = withContext(Dispatchers.IO) { speechPcm(mix, from, keepTo) { step(0.15f * it, R.string.ai_reading_audio) } }
-            words += Whisper.transcribe(CaptionModel.file(context, style.kind), CaptionModel.heads(style.kind), pcm, style.effectiveLanguage) { step(0.15f + 0.85f * it / 100f, R.string.ai_recognising_speech) }
+            val heard = if (style.kind == CaptionModelKind.Nara) {
+                val dir = CaptionModel.file(context, style.kind)
+                val raw = withContext(Dispatchers.IO) {
+                    NaraSar.transcribe(dir, pcm, { chunk -> app.absentmotion.platform.naraLogits(File(dir, NaraSar.NAME), chunk) },
+                        { step(0.15f + 0.85f * it / 100f, R.string.ai_recognising_speech) }, { !isActive })
+                }
+                alignWords(splitSpaceless(raw), speechEdges(pcm, SPEECH_RATE))
+            } else {
+                Whisper.transcribe(CaptionModel.file(context, style.kind), CaptionModel.heads(style.kind), pcm, style.effectiveLanguage) { step(0.15f + 0.85f * it / 100f, R.string.ai_recognising_speech) }
+            }
+            words += heard
                 .filter { it.startMs + from >= keepFrom && it.startMs + from < keepTo }
                 .map { it.copy(startMs = it.startMs + from, endMs = min(it.endMs + from, endMs)) }
         }
@@ -589,13 +599,14 @@ internal object Whisper {
     }
 }
 
+internal class NaraFile(val name: String, val url: String, val bytes: Long, val sha256: String)
+
 internal enum class CaptionModelKind(
     val id: String, val fileName: String, val bytes: Long, val sha256: String, val url: String, val heads: Int, val minRam: Long, val label: Int,
 ) {
     Standard("standard", CaptionModel.NAME, CaptionModel.BYTES, CaptionModel.SHA256, "${CaptionModel.RELEASE}/${CaptionModel.NAME}", 1, 0L, R.string.caption_model_standard),
     Precise("precise", CaptionModel.PRECISE_NAME, CaptionModel.PRECISE_BYTES, CaptionModel.PRECISE_SHA256, "${CaptionModel.RELEASE}/${CaptionModel.PRECISE_NAME}", 2, CaptionModel.PRECISE_RAM, R.string.caption_model_precision),
-    Myanmar("myanmar", CaptionModel.MYANMAR_NAME, CaptionModel.MYANMAR_BYTES, CaptionModel.MYANMAR_SHA256, CaptionModel.MYANMAR_URL, 3, 0L, R.string.caption_model_myanmar),
-    Asia("asia", CaptionModel.ASIA_NAME, CaptionModel.ASIA_BYTES, CaptionModel.ASIA_SHA256, CaptionModel.ASIA_URL, 2, CaptionModel.PRECISE_RAM, R.string.caption_model_asia);
+    Nara("nara", "nara-sar", NaraSar.TOTAL, NaraSar.SHA256, "${NaraSar.BASE}/onnx/${NaraSar.NAME}", 0, 2L shl 30, R.string.caption_model_nara);
 
     companion object {
         fun byId(id: String) = entries.firstOrNull { it.id == id } ?: Standard
@@ -612,15 +623,12 @@ internal object CaptionModel {
     internal const val PRECISE_BYTES = 874_188_075L
     internal const val PRECISE_SHA256 = "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1"
     internal const val PRECISE_RAM = 5L shl 30
-    internal const val MYANMAR_NAME = "ggml-tiny-my.bin"
-    internal const val MYANMAR_BYTES = 77_691_730L
-    internal const val MYANMAR_SHA256 = "d56f024dec3567dafe0d9bcbde60092665e50b28b3486585d2c3a480aff4b4bb"
-    internal const val MYANMAR_URL = "https://github.com/kaleedbg-cloud/AbsentMotion/releases/download/whisper-my-v1/ggml-tiny-my.bin"
-    internal const val ASIA_NAME = "ggml-psarai-whisper-turbo-asia-q8_0.bin"
-    internal const val ASIA_BYTES = 876_482_578L
-    internal const val ASIA_SHA256 = "a321324d7465cfd32b5956f091715c67f0887b826df5a6d270b433965e21745b"
-    internal const val ASIA_URL = "https://huggingface.co/nphearum/PsarAI-Whisper-Turbo-Asia/resolve/main/ggml/ggml-psarai-whisper-turbo-asia-q8_0.bin"
-    private val OLD_NAMES = listOf("ggml-base-q5_1.bin", "ggml-base-q8_0.bin")
+    private val OLD_NAMES = listOf("ggml-base-q5_1.bin", "ggml-base-q8_0.bin", "ggml-tiny-my.bin", "ggml-psarai-whisper-turbo-asia-q8_0.bin")
+    internal val NARA_FILES = listOf(
+        NaraFile(NaraSar.NAME, "${NaraSar.BASE}/onnx/${NaraSar.NAME}", NaraSar.BYTES, NaraSar.SHA256),
+        NaraFile(NaraSar.LM_NAME, "${NaraSar.BASE}/${NaraSar.LM_NAME}", NaraSar.LM_BYTES, NaraSar.LM_SHA256),
+        NaraFile(NaraSar.CONFIG_NAME, "${NaraSar.BASE}/${NaraSar.CONFIG_NAME}", NaraSar.CONFIG_BYTES, NaraSar.CONFIG_SHA256),
+    )
 
     fun name(kind: CaptionModelKind) = kind.fileName
     fun bytes(kind: CaptionModelKind) = kind.bytes
@@ -628,20 +636,28 @@ internal object CaptionModel {
     fun fits(context: Context, kind: CaptionModelKind) = kind.minRam <= 0L || aiRam(context).let { it <= 0L || it >= kind.minRam }
     fun preciseFits(context: Context) = fits(context, CaptionModelKind.Precise)
 
-    fun file(context: Context, kind: CaptionModelKind) = File(context.filesDir, "models/${kind.fileName}")
+    fun file(context: Context, kind: CaptionModelKind) = if (kind == CaptionModelKind.Nara) File(context.filesDir, NaraSar.FOLDER) else File(context.filesDir, "models/${kind.fileName}")
     private fun oldFiles(context: Context) = OLD_NAMES.map { File(context.filesDir, "models/$it") }
-    fun installed(context: Context, kind: CaptionModelKind) = file(context, kind).length() == kind.bytes
-    private fun parts(context: Context) = CaptionModelKind.entries.map { File(file(context, it).path + ".part") }
-    fun storedBytes(context: Context) = CaptionModelKind.entries.sumOf { file(context, it).length() } + (oldFiles(context) + parts(context)).sumOf { it.length() }
-    fun remove(context: Context) { CaptionModelKind.entries.forEach { file(context, it).delete() }; parts(context).forEach { it.delete() }; removeOld(context) }
+    fun installed(context: Context, kind: CaptionModelKind) = if (kind == CaptionModelKind.Nara) NARA_FILES.all { File(file(context, kind), it.name).length() == it.bytes } else file(context, kind).length() == kind.bytes
+    private fun parts(context: Context) = CaptionModelKind.entries.map { File(file(context, it).path + ".part") } + NARA_FILES.map { File(file(context, CaptionModelKind.Nara), it.name + ".part") }
+    private fun usedBytes(context: Context, kind: CaptionModelKind) = if (kind == CaptionModelKind.Nara) NARA_FILES.sumOf { File(file(context, kind), it.name).length() } else file(context, kind).length()
+    fun storedBytes(context: Context) = CaptionModelKind.entries.sumOf { usedBytes(context, it) } + (oldFiles(context) + parts(context)).sumOf { it.length() }
+    fun remove(context: Context) { CaptionModelKind.entries.forEach { kind -> if (kind == CaptionModelKind.Nara) file(context, kind).deleteRecursively() else file(context, kind).delete() }; parts(context).forEach { it.delete() }; removeOld(context) }
     fun removeOld(context: Context) = oldFiles(context).forEach { it.delete() }
 
     fun verify(context: Context, kind: CaptionModelKind) {
-        val file = file(context, kind)
+        if (kind == CaptionModelKind.Nara) {
+            NARA_FILES.forEach { verifyFile(context, File(file(context, kind), it.name), it.bytes, it.sha256) }
+            return
+        }
+        verifyFile(context, file(context, kind), kind.bytes, kind.sha256)
+    }
+
+    private fun verifyFile(context: Context, file: File, bytes: Long, sha256: String) {
         val known = context.getSharedPreferences("ai_models", Context.MODE_PRIVATE)
         val stamp = "${file.length()}:${file.lastModified()}"
         if (known.getString(file.path, null) == stamp) return
-        val intact = file.length() == kind.bytes && file.inputStream().use(::sha256) == kind.sha256
+        val intact = file.length() == bytes && file.inputStream().use(::sha256) == sha256
         if (!intact) file.delete()
         check(intact) { AppText.get(R.string.ai_caption_model_load_failed) }
         known.edit().putString(file.path, stamp).apply()
@@ -652,11 +668,21 @@ internal object CaptionModel {
     suspend fun download(context: Context, kind: CaptionModelKind, progress: (Float) -> Unit) = withContext(Dispatchers.IO) {
         val target = file(context, kind)
         check(target.parentFile!!.let { it.isDirectory || it.mkdirs() }) { AppText.get(R.string.ai_cannot_create_model_storage) }
-        fetch(modelFile(kind), target, { ensureActive() }, progress)
+        if (kind == CaptionModelKind.Nara) {
+            check(target.let { it.isDirectory || it.mkdirs() }) { AppText.get(R.string.ai_cannot_create_model_storage) }
+            var done = 0L
+            for (part in NARA_FILES) {
+                val before = done
+                fetch(ModelFile(part.name, part.url, part.bytes, part.sha256, R.string.ai_download_not_model), File(target, part.name), { ensureActive() }) { progress((before + it * part.bytes) / kind.bytes) }
+                done += part.bytes
+            }
+        } else {
+            fetch(modelFile(kind), target, { ensureActive() }, progress)
+        }
     }
 
     private fun legacy(highPrecision: Boolean, myanmar: Boolean) = when {
-        myanmar -> CaptionModelKind.Myanmar
+        myanmar -> CaptionModelKind.Nara
         highPrecision -> CaptionModelKind.Precise
         else -> CaptionModelKind.Standard
     }

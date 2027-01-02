@@ -526,6 +526,40 @@ internal fun readPreviewPixel(surface: Any?, x: Float, y: Float, complete: (Int?
 
 internal fun backupSaved(uri: Uri, name: String) = app.absentmotion.i18n.txt(R.string.backup_saved, name)
 
+internal fun naraAvailable(): Boolean = true
+
+private var naraSession: ai.onnxruntime.OrtSession? = null
+private var naraSessionPath: String = ""
+
+internal fun naraLogits(model: java.io.File, pcm: FloatArray): FloatArray? = runCatching {
+    val env = ai.onnxruntime.OrtEnvironment.getEnvironment()
+    var session = naraSession
+    if (session == null || naraSessionPath != model.path) {
+        session?.close()
+        val options = ai.onnxruntime.OrtSession.SessionOptions()
+        options.setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1, 4))
+        options.setInterOpNumThreads(1)
+        session = env.createSession(model.path, options)
+        options.close()
+        naraSession = session
+        naraSessionPath = model.path
+    }
+    val input = ai.onnxruntime.OnnxTensor.createTensor(env, java.nio.FloatBuffer.wrap(pcm), longArrayOf(1, pcm.size.toLong()))
+    try {
+        val result = session.run(mapOf("audio" to input))
+        try {
+            val buffer = (result.get(0) as ai.onnxruntime.OnnxTensor).floatBuffer
+            val values = FloatArray(buffer.remaining())
+            buffer.get(values)
+            values
+        } finally {
+            result.close()
+        }
+    } finally {
+        input.close()
+    }
+}.getOrNull()
+
 internal fun captionDownloadDescription(context: Context, name: String, bytes: Long) =
     context.getString(R.string.platform_caption_download, name, app.absentmotion.export.formatBytes(bytes))
 

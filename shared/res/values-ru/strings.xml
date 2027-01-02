@@ -2750,8 +2750,7 @@
     <string name="caption_model">Модель распознавания речи</string>
     <string name="caption_model_standard">Стандартная · 264 MB</string>
     <string name="caption_model_precision">Повышенная точность · 874 MB</string>
-    <string name="caption_model_myanmar">မြန်မာ · 75 MB</string>
-    <string name="caption_model_asia">Asia · 876 MB</string>
+    <string name="caption_model_nara">Nara SAR · Burmese · 450 MB</string>
     <string name="caption_model_downloaded">Downloaded</string>
     <string name="caption_model_download_hint">Downloads on first use</string>
     <string name="caption_model_needs_memory">Needs more memory</string>
