@@ -56,7 +56,7 @@ data class CaptionStyle(
     val outlineColor: Int = StyleColors.Black, val outlineThickness: Int = 6,
     val language: String = "auto",
 ) {
-    val kind: CaptionModelKind get() = CaptionModelKind.byId(model)
+    internal val kind: CaptionModelKind get() = CaptionModelKind.byId(model)
     val highPrecision: Boolean get() = kind == CaptionModelKind.Precise
     val myanmar: Boolean get() = kind == CaptionModelKind.Myanmar
     val effectiveLanguage: String get() = if (language != "auto") language else if (english) "en" else "auto"
