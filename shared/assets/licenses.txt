@@ -802,6 +802,24 @@ Brotli decoder
 - URL: https://github.com/google/brotli
 - Used in: opening WOFF2 fonts that a user imports, on Android and desktop.
 
+ONNX Runtime
+------------
+
+- Version: 1.32.0 (com.microsoft.onnxruntime:onnxruntime-android).
+- Licence: MIT (text in appendix A.35).
+- Copyright: Copyright (c) Microsoft Corporation.
+- URL: https://github.com/microsoft/onnxruntime
+- Used in: running the Nara SAR speech model for Burmese Auto Captions on Android.
+
+Nara SAR speech model
+---------------------
+
+- Version: run3-step_6000 (YeeNyunn/nara-sar: int8 acoustic ONNX model, character language model and decoder config), downloaded on the device when the model is picked, not bundled with the app.
+- Licence: Apache-2.0.
+- Attribution: Powered by Nara SAR. It is a fine-tune of Meta's omniASR-CTC-300M; see the model's NOTICE, ATTRIBUTION.md and BRANDING.md for the full attribution.
+- URL: https://huggingface.co/YeeNyunn/nara-sar
+- Used in: Burmese Auto Captions.
+
 kotlinx.coroutines
 ------------------
 

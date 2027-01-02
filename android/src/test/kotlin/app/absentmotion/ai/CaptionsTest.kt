@@ -219,6 +219,40 @@ class CaptionsTest {
         assertEquals(listOf(1, 2), listOf(CaptionModel.heads(false), CaptionModel.heads(true)))
     }
 
+    @Test fun everySpeechModelKindHasItsOwnFileLinkAndStyleId() {
+        val kinds = CaptionModelKind.entries
+        assertEquals(3, kinds.size)
+        assertEquals(kinds.size, kinds.map { it.id }.toSet().size)
+        assertEquals(kinds.size, kinds.map { it.fileName }.toSet().size)
+        assertEquals(kinds.size, kinds.map { it.url }.toSet().size)
+        assertEquals(kinds.size, kinds.map { it.label }.toSet().size)
+        for (kind in kinds) {
+            assertTrue(kind.fileName, kind.bytes > 0 && kind.sha256.length == 64 && kind.url.startsWith("https://"))
+            assertEquals(kind, CaptionModelKind.byId(kind.id))
+            assertEquals(kind.fileName, CaptionModel.name(kind))
+            assertEquals(kind.bytes, CaptionModel.bytes(kind))
+            assertEquals(kind, CaptionStyle(model = kind.id).kind)
+        }
+        assertEquals(CaptionModelKind.Standard, CaptionStyle().kind)
+        assertEquals(CaptionModelKind.Nara, CaptionStyle(model = "nara").kind)
+        assertEquals(CaptionModelKind.Standard, CaptionStyle(model = "nonsense").kind)
+    }
+
+    @Test fun theNaraModelDownloadsItsThreeFiles() {
+        val files = CaptionModel.NARA_FILES
+        assertEquals(listOf(NaraSar.NAME, NaraSar.LM_NAME, NaraSar.CONFIG_NAME), files.map { it.name })
+        assertEquals(NaraSar.TOTAL, files.sumOf { it.bytes })
+        assertEquals(CaptionModelKind.Nara.bytes, NaraSar.TOTAL)
+        assertEquals(CaptionModelKind.Nara.url, files.first().url)
+        for (file in files) {
+            assertTrue(file.url, file.url.startsWith(NaraSar.BASE + "/"))
+            assertTrue(file.name, file.bytes > 0 && file.sha256.length == 64)
+        }
+        assertTrue(files.any { it.url.endsWith("/onnx/" + NaraSar.NAME) })
+        assertTrue(files.any { it.url.endsWith("/" + NaraSar.LM_NAME) })
+        assertTrue(files.any { it.url.endsWith("/" + NaraSar.CONFIG_NAME) })
+    }
+
     @Test fun theCaptionModelIsKeptOnlyWhenItsSha256Matches() {
         val dir = java.nio.file.Files.createTempDirectory("model").toFile()
         try {

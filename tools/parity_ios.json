@@ -59,7 +59,7 @@
     },
     "ui/editor/CaptionsSheet.kt": {
       "swift": ["Editor/CaptionsSheet.swift"],
-      "hash": "29fd7245ca50"
+      "hash": "a76c3c1ad5f0"
     },
     "ui/editor/ChromeIcons.kt": {
       "swift": ["Core/Icon.swift"],
@@ -706,6 +706,7 @@
     }
   },
   "strings": {
+    "the iPhone caption sheet still offers Standard and Higher precision only": ["caption_model_download_hint", "caption_model_downloaded", "caption_model_needs_memory"],
     "VoiceOver says this in its own words, or the list fades instead of showing an arrow": ["a11y_select_layer", "export_more_below"],
     "only shown when a finished export waits for a separate save; the iPhone saves to Photos by itself": ["export_saving"],
     "Android notice for low-memory phones, not on iPhone": ["low_memory_body", "low_memory_title"],
@@ -734,6 +735,8 @@
     "the iPhone camera is the system camera with its own texts, flash and switch; the self-timer is added to it in Core/Native.swift": ["camera_access", "camera_allow", "camera_auto", "camera_close", "camera_discard_text", "camera_discard_title", "camera_error_photo", "camera_error_save_photo", "camera_error_save_video", "camera_error_start_recording", "camera_flash", "camera_keep_recording", "camera_off", "camera_on", "camera_permission_explain", "camera_photo", "camera_switch", "camera_take_photo", "camera_video", "no_camera_was_found_on_this", "no_sound_microphone_access_is_off"]
   },
   "empty": {
+    "naraAvailable": "the Nara SAR engine runs on Android only; iPhone captions use Whisper",
+    "naraLogits": "the Nara SAR ONNX model runs on Android only; iPhone captions use Whisper",
     "captionCpuLevel": "picks an ARM instruction level for Android; iPhones use one build",
     "loadAiLibrary": "the libraries are linked into the iPhone app",
     "loadCaptionLibrary": "the libraries are linked into the iPhone app",

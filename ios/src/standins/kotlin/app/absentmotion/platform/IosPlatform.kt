@@ -205,6 +205,9 @@ fun readPreviewPixel(surface: Any?, x: Float, y: Float, complete: (Int?) -> Unit
 
 fun backupSaved(uri: Uri, name: String) = app.absentmotion.i18n.txt(app.absentmotion.R.string.backup_saved_in_app, "AbsentMotion/Exports/$name")
 
+fun naraAvailable(): Boolean = false
+fun naraLogits(model: java.io.File, pcm: FloatArray): FloatArray? = null
+
 fun captionDownloadDescription(context: Context, name: String, bytes: Long) =
     context.getString(app.absentmotion.R.string.platform_caption_download, name, app.absentmotion.export.formatBytes(bytes))
 

@@ -69,6 +69,7 @@ import androidx.compose.ui.window.DialogProperties
 import app.absentmotion.R
 import app.absentmotion.ai.CAPTION_LANGUAGES
 import app.absentmotion.ai.CaptionModel
+import app.absentmotion.ai.CaptionModelKind
 import app.absentmotion.ai.CaptionPosition
 import app.absentmotion.ai.CaptionStyle
 import app.absentmotion.ai.addCaptions
@@ -76,6 +77,7 @@ import app.absentmotion.ai.recogniseCaptions
 import app.absentmotion.ai.srtChunks
 import app.absentmotion.ai.srtText
 import app.absentmotion.platform.readAtMost
+import app.absentmotion.platform.naraAvailable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.Dispatchers
@@ -169,13 +171,12 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
     val sources = remember { snapshot.layers.filter { it.soundUri != null }.reversed() }
     val locked = clipId != null
     var chosen by remember { mutableStateOf(listOfNotNull(clipId)) }
-    val preciseFits = remember { CaptionModel.preciseFits(context) }
     var style by remember {
-        val have = listOf(false, true).filter { CaptionModel.installed(context, it) }
-        mutableStateOf(lastStyle.let { if (have.size == 1) it.copy(highPrecision = have[0]) else it }.let { if (preciseFits) it else it.copy(highPrecision = false) })
+        val have = CaptionModelKind.entries.filter { CaptionModel.installed(context, it) && (it != CaptionModelKind.Nara || naraAvailable()) }
+        mutableStateOf(lastStyle.let { if (have.size == 1) it.copy(model = have[0].id) else it }.let { if (CaptionModel.fits(context, it.kind)) it else it.copy(model = CaptionModelKind.Standard.id) })
     }
     var phase by remember { mutableStateOf(Phase.Choose) }
-    val installed = remember(phase) { listOf(false, true).map { CaptionModel.installed(context, it) } }
+    val installed = remember(phase) { CaptionModelKind.entries.map { CaptionModel.installed(context, it) } }
     DisposableEffect(state) { onDispose { if (state.sourcePick != null) state.sourcePick = null } }
     fun pick() {
         state.playing = false
@@ -225,7 +226,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
     }
     fun generate() {
         if (chosen.any { id -> sources.none { it.id == id } }) { message = context.getString(R.string.ai_no_sound_to_caption); return }
-        if (CaptionModel.installed(context, style.highPrecision)) start { captions() } else { message = ""; phase = Phase.Confirm }
+        if (CaptionModel.installed(context, style.kind)) start { captions() } else { message = ""; phase = Phase.Confirm }
     }
     val srt = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) start {
@@ -240,7 +241,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
         phase = Phase.Download
         progress = 0f
         phaseStart = System.nanoTime()
-        try { CaptionModel.download(context, style.highPrecision) { fraction -> scope.launch { if (phase == Phase.Download && job?.isActive == true) progress = fraction } } }
+        try { CaptionModel.download(context, style.kind) { fraction -> scope.launch { if (phase == Phase.Download && job?.isActive == true) progress = fraction } } }
         catch (_: IOException) { error(context.getString(R.string.caption_download_failed)) }
         captions()
     }
@@ -274,7 +275,7 @@ internal fun CaptionsSheet(state: EditorState, clipId: Long? = null, onClose: ()
                     browsing -> FontBrowser(fonts, onSelect = { name -> fonts.remember(name); update(style.copy(font = name)); browsing = false }, onClose = { browsing = false })
                     choosingLanguage -> LanguageBrowser(style.effectiveLanguage, onSelect = { code -> update(style.copy(language = code, english = code == "en")); choosingLanguage = false }, onClose = { choosingLanguage = false })
                     phase == Phase.Confirm -> ConfirmScreen(
-                        highPrecision = style.highPrecision,
+                        kind = style.kind,
                         minHeight = minOf(sheetMax, 300.dp),
                         onCancel = { phase = Phase.Choose },
                         onDownload = { download() },
@@ -338,7 +339,6 @@ private fun SetupScreen(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
-    val preciseFits = remember { CaptionModel.preciseFits(context) }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.auto_captions), Modifier.weight(1f), color = Am.OnDark, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -365,12 +365,24 @@ private fun SetupScreen(
                         Text(if (style.effectiveLanguage == "auto") stringResource(R.string.caption_language_auto) else langLabel, color = Am.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Icon(ChromeIcons.ChevronRight, null, Modifier.padding(start = 4.dp).size(22.dp), tint = Am.OnDarkDim)
                     }
-                    if (preciseFits) Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Text(stringResource(R.string.caption_model), color = Am.OnDark, fontSize = 14.sp)
                         Spacer(Modifier.height(8.dp))
-                        Row(Modifier.horizontalScroll(rememberScrollState())) {
-                            Choices(listOf(stringResource(R.string.caption_model_standard), stringResource(R.string.caption_model_precision)).mapIndexed { i, text -> if (installed[i]) modelName(text) else text },
-                                if (style.highPrecision) 1 else 0) { onStyle(style.copy(highPrecision = it == 1)) }
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            CaptionModelKind.entries.filter { it != CaptionModelKind.Nara || naraAvailable() }.forEach { kind ->
+                                val fits = CaptionModel.fits(context, kind)
+                                ModelChoice(
+                                    label = stringResource(kind.label),
+                                    status = stringResource(when {
+                                        !fits -> R.string.caption_model_needs_memory
+                                        installed[kind.ordinal] -> R.string.caption_model_downloaded
+                                        else -> R.string.caption_model_download_hint
+                                    }),
+                                    selected = style.kind == kind,
+                                    enabled = fits,
+                                    onClick = { onStyle(style.copy(model = kind.id)) },
+                                )
+                            }
                         }
                     }
                 }
@@ -518,7 +530,7 @@ private fun PreviewSample(style: CaptionStyle, library: FontLibrary?) {
 }
 
 @Composable
-private fun ColumnScope.ConfirmScreen(highPrecision: Boolean, minHeight: Dp, onCancel: () -> Unit, onDownload: () -> Unit) {
+private fun ColumnScope.ConfirmScreen(kind: CaptionModelKind, minHeight: Dp, onCancel: () -> Unit, onDownload: () -> Unit) {
     val context = LocalContext.current
     CenteredPanel(minHeight, actions = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -529,7 +541,7 @@ private fun ColumnScope.ConfirmScreen(highPrecision: Boolean, minHeight: Dp, onC
         Text(stringResource(R.string.auto_captions), color = Am.OnDark, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
         Text(
-            app.absentmotion.platform.captionDownloadDescription(context, CaptionModel.name(highPrecision), CaptionModel.bytes(highPrecision)),
+            app.absentmotion.platform.captionDownloadDescription(context, CaptionModel.name(kind), CaptionModel.bytes(kind)),
             Modifier.fillMaxWidth(), color = Am.OnDark, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
         )
     }
@@ -576,6 +588,26 @@ internal fun Line(label: String, modifier: Modifier = Modifier, control: @Compos
     Row(modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = Am.OnDark, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         control()
+    }
+}
+
+@Composable
+private fun ModelChoice(label: String, status: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(if (selected) Am.PanelInset else Color.Transparent)
+            .border(1.dp, if (selected) Am.Accent else Am.PanelInset, shape)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = Am.OnDark, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(status, color = if (selected) Am.Accent else Am.OnDarkDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.size(22.dp).clip(CircleShape).border(1.5.dp, if (selected) Am.Accent else Am.OnDarkDim, CircleShape), Alignment.Center) {
+            if (selected) Box(Modifier.size(12.dp).clip(CircleShape).background(Am.Accent))
+        }
     }
 }
 
